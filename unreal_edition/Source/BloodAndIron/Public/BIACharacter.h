@@ -9,5 +9,6 @@ public:
  ABIACharacter();
  UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Simulation") TObjectPtr<UBIACombatComponent> CombatComponent;
  UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Movement") float WalkSpeed=430.0f;
-protected: virtual void BeginPlay() override;
+ void PerformStrike(); void PerformGuard(); void PerformReadCounter(); void PerformWeaponSwap(); void PerformRetreat();
+protected: virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 };
