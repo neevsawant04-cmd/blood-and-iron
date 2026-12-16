@@ -1,0 +1,10 @@
+#include <catch2/catch_test_macros.hpp>
+#include "bai/simulation.hpp"
+using namespace bai;
+TEST_CASE("Weapon clearance in narrow inn") { Fighter f; Arena a{"Narrow Inn",3,2.5f,.7f,false}; REQUIRE(resolve_strike(f,a,2.4f,160,"core","CivilianCloth").wall_clang); REQUIRE_FALSE(resolve_strike(f,a,1.6f,100,"core","CivilianCloth").wall_clang); }
+TEST_CASE("Armor seams remain vulnerable") { Fighter f; Arena a{"Yard",8,4,.8f,false}; REQUIRE(resolve_strike(f,a,1,80,"wrist","ConcealedChainmail").seam_hit); REQUIRE(resolve_strike(f,a,1,80,"throat","ConcealedChainmail").seam_hit); }
+TEST_CASE("Retreat and final bite") { Fighter f; f.stamina[2]=10; REQUIRE(npc_response(f,true)=="retreat"); f.cornered=true; REQUIRE(npc_response(f,true)=="final_bite"); }
+TEST_CASE("Mounted forest penalty") { Fighter f; f.mounted=true; Arena a{"Bamboo Gorge",5,10,.8f,true}; REQUIRE(footwork_modifier(f,a)==.85f); }
+TEST_CASE("Sect ordinances") { REQUIRE(valid_sect_entry("Shaolin","",Gender::Male)); REQUIRE_FALSE(valid_sect_entry("Shaolin","",Gender::Female)); REQUIRE(valid_sect_entry("Mount Emei","",Gender::Female)); REQUIRE_FALSE(valid_sect_entry("Mount Emei","",Gender::Male)); REQUIRE(valid_sect_entry("Wudang Golden-Summit","",Gender::Male)); REQUIRE_FALSE(valid_sect_entry("Wudang Golden-Summit","",Gender::Female)); REQUIRE(valid_sect_entry("Wudang Kun Dao Nunnery","",Gender::Female)); REQUIRE(valid_sect_entry("Quanzhen","",Gender::Female)); }
+TEST_CASE("Emergent monikers") { Fighter f; f.background="Monk"; f.primary_style="Monkey-Style Footwork/Fist"; f.weapon="Iron-Shod Staff"; f.crucible_wins=3; f.nonlethal_wins=true; REQUIRE(evaluate_monikers(f).at(0)=="Victorious Fighting Buddha"); Fighter g; g.background="Imperial Military"; g.weapon="Three-Pointed Double-Edged Halberd"; g.sight_read=.9f; g.outlaw_leaders_defeated=3; REQUIRE(evaluate_monikers(g).at(0)=="Three-Pointed Sovereign"); }
+TEST_CASE("Recovery and elder rules") { Fighter f; f.internal_trauma[1]=.4f; REQUIRE(stamina_recovery_cap(f,Zone::Core)==Approx(.6f)); REQUIRE(breathing_recovery_multiplier(2)==.5f); REQUIRE(style_collision_reflex_lag(3)==Approx(.15f)); f.age=45; REQUIRE(elder_stage_unlocked(f)); }
