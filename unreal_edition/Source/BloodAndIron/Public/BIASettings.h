@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "Engine/GameUserSettings.h"
+#include "GameFramework/GameUserSettings.h"
 #include "BIASettings.generated.h"
 UENUM(BlueprintType) enum class EBIGraphicsPreset:uint8{Low,Medium,High,Ultra};
 UCLASS(Config=Game,DefaultConfig) class BLOODANDIRON_API UBIASettings:public UGameUserSettings
