@@ -1,3 +1,4 @@
 #include "BIAGameMode.h"
 #include "BIACharacter.h"
-ABIAGameMode::ABIAGameMode(){DefaultPawnClass=ABIACharacter::StaticClass();}
+#include "BIAPlayerController.h"
+ABIAGameMode::ABIAGameMode(){DefaultPawnClass=ABIACharacter::StaticClass();PlayerControllerClass=ABIAPlayerController::StaticClass();}
