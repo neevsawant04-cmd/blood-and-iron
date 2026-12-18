@@ -1,0 +1,4 @@
+build/
+saves/
+__pycache__/
+*.pyc
