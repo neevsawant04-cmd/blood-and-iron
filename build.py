@@ -4,7 +4,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / 'build'
@@ -26,38 +25,24 @@ def msvc_environment():
     setup = Path(install) / 'VC' / 'Auxiliary' / 'Build' / 'vcvars64.bat'
     if not setup.is_file():
         raise RuntimeError(f'Visual Studio setup script is missing: {setup}. Install Desktop development with C++.')
-    # cmd.exe parses quotes differently from the Windows C runtime. Run a
-    # fixed-name script so installation paths with spaces stay intact.
-    with tempfile.TemporaryDirectory(prefix='bai_build_') as directory:
-        folder = Path(directory)
-        script = folder / 'load_environment.cmd'
-        log = folder / 'vcvars.log'
-        script.write_bytes((
-            '@echo off\r\n'
-            'call "%BAI_VCVARS%" > "%BAI_VCLOG%" 2>&1\r\n'
-            'if errorlevel 1 exit /b %errorlevel%\r\n'
-            'echo __BAI_ENV_START__\r\n'
-            'set\r\n'
-        ).encode('ascii'))
-        child_env = env.copy()
-        child_env['BAI_VCVARS'] = str(setup)
-        child_env['BAI_VCLOG'] = str(log)
-        result = subprocess.run(
-            ['cmd.exe', '/d', '/u', '/c', 'load_environment.cmd'],
-            cwd=folder, env=child_env, capture_output=True,
-            encoding='utf-16-le', errors='replace')
-        if result.returncode or '__BAI_ENV_START__' not in result.stdout:
-            detail = log.read_bytes() if log.exists() else b''
-            encoding = 'utf-16-le' if b'\x00' in detail[:100] else 'mbcs'
-            message = detail.decode(encoding, errors='replace').strip()[-1600:]
-            raise RuntimeError('Visual Studio C++ setup failed. Check the Desktop development with C++ workload and Windows SDK.\n' + message)
+    # Expand the quoted path inside cmd.exe. This avoids both command-line
+    # quoting conflicts and temporary files that can remain locked on Windows.
+    child_env = env.copy()
+    child_env['BAI_VCVARS'] = f'"{setup}"'
+    result = subprocess.run(
+        ['cmd.exe', '/d', '/u', '/c', 'call', '%BAI_VCVARS%',
+         '&&', 'echo', '__BAI_ENV_START__', '&&', 'set'],
+        env=child_env, capture_output=True, encoding='utf-16-le', errors='replace')
+    if result.returncode or '__BAI_ENV_START__' not in result.stdout:
+        message = (result.stdout + '\n' + result.stderr).strip()[-1600:]
+        raise RuntimeError('Visual Studio C++ setup failed. Check the Desktop development with C++ workload and Windows SDK.\n' + message)
     for line in result.stdout.split('__BAI_ENV_START__', 1)[1].splitlines():
         if '=' in line and not line.startswith('='):
             key, value = line.split('=', 1)
             for old_key in list(env):
                 if old_key.upper() == key.upper():
                     del env[old_key]
-            if key.upper() not in ('BAI_VCVARS', 'BAI_VCLOG'):
+            if key.upper() != 'BAI_VCVARS':
                 env[key] = value
     return env
 
