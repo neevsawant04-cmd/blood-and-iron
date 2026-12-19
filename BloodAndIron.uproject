@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Games",
+  "Description": "Blood & Iron third-person training prototype",
+  "Modules": [
+    { "Name": "BloodAndIron", "Type": "Runtime", "LoadingPhase": "Default" }
+  ]
+}

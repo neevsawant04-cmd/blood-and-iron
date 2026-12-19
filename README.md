@@ -1,6 +1,41 @@
-# Blood & Iron — Python and C edition
+# Blood & Iron — Python, C and Unreal edition
 
-A standalone desktop prototype. Python provides the Tk interface and save system. A C library resolves turn based sparring and stamina. Optional OpenCL compute runs batches of simulations on compatible GPUs. No game engine is required.
+## Unreal third-person prototype
+
+Open `BloodAndIron.uproject` with Unreal Engine 5.9. The project generates a
+3D courtyard, bamboo, halls, mountains and animated articulated characters
+when you press **Play**. The camera, lighting and rendering use Unreal.
+The C simulation is compiled into the Unreal module. A small C++ layer
+connects it to Unreal's runtime. The Python desktop edition remains available
+below.
+
+On Windows you can launch through Python:
+
+```cmd
+py open_unreal.py
+```
+
+To specify an installation and compile before opening, use its actual path:
+
+```cmd
+py open_unreal.py --engine "C:\Program Files\Epic Games\UE_5.9" --build
+```
+
+Install Unreal Engine, Visual Studio with Desktop development with C++,
+and a Windows SDK. If Unreal asks to rebuild modules, choose **Yes**.
+Once the editor opens, press **Play**. Use WASD to move, the mouse to look,
+Shift to sprint and Space to dodge. Approach the practice partner and use
+E, Q or R to record practice actions. Press Esc to release the mouse.
+
+The scene is generated at runtime and uses engine shapes. It is a playable
+3D prototype. Production character models, motion-capture animation,
+hand-authored levels, persistent Unreal saves and the full RPG world are
+still needed for the original high-fidelity target. The Python OpenCL lab
+remains separate from Unreal rendering.
+
+## Standalone Python and C edition
+
+Python provides the Tk interface and save system. A C library resolves turn based sparring and stamina. Optional OpenCL compute runs batches of simulations on compatible GPUs. This desktop mode requires no game engine.
 
 ## Windows setup
 
