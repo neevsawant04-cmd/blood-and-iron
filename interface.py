@@ -1,8 +1,13 @@
 """Tk interface for the native simulation."""
 import ctypes
+import queue
+import secrets
+import threading
+import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 from game import new_state, save_game, load_game
+from gpu_compute import available_gpus, bind_batch, simulate_batch
 
 STYLES = ('Bajiquan', 'Fujian White Crane', 'Foshan Hung Ga', 'Wudang')
 OPPONENTS = ('Roadside Challenger', 'Escort Guard', 'Rebel Scout', 'Veteran Duelist', 'Sect Gatekeeper')
@@ -12,6 +17,7 @@ class GameWindow:
     def __init__(self, root, core):
         self.root, self.core = root, core
         self.state = None
+        self.lab_token = None
         self.name, self.style = 'Wayfarer', STYLES[0]
         root.title('Blood & Iron')
         root.geometry('1000x680')
@@ -31,6 +37,7 @@ class GameWindow:
         self.menu()
 
     def clear(self):
+        self.lab_token = None
         for child in self.root.winfo_children():
             child.destroy()
         self.root.unbind('<KeyPress>')
@@ -45,7 +52,78 @@ class GameWindow:
         ttk.Label(panel, text='A martial simulation journey').pack(anchor='w', pady=(0, 35))
         ttk.Button(panel, text='Continue journey', command=self.resume).pack(anchor='w', fill='x', pady=5)
         ttk.Button(panel, text='New character', command=self.creator).pack(anchor='w', fill='x', pady=5)
+        ttk.Button(panel, text='Simulation lab (GPU / CPU)', command=self.lab).pack(anchor='w', fill='x', pady=5)
         ttk.Button(panel, text='Quit', command=self.close).pack(anchor='w', fill='x', pady=5)
+
+    def lab(self):
+        self.clear()
+        token = self.lab_token = object()
+        devices = available_gpus()
+        bind_batch(self.core)
+        panel = ttk.Frame(self.root, padding=40)
+        panel.pack(fill='both', expand=True)
+        ttk.Label(panel, text='Simulation lab', style='Title.TLabel').pack(anchor='w', pady=(10, 16))
+        ttk.Label(panel, text='Run independent sparring rounds in parallel on an OpenCL GPU or the CPU.',
+                  wraplength=680).pack(anchor='w', pady=(0, 20))
+        choices = ['Automatic (GPU when available)', 'CPU'] + [
+            f'GPU {i + 1}: {name}' for i, name in enumerate(devices)]
+        selected = tk.StringVar(value=choices[0])
+        ttk.Label(panel, text='Compute device').pack(anchor='w')
+        ttk.Combobox(panel, values=choices, textvariable=selected, state='readonly',
+                     width=52).pack(anchor='w', pady=(4, 12))
+        if not devices:
+            ttk.Label(panel, text='No OpenCL GPU detected. Automatic mode will use the CPU.',
+                      wraplength=680).pack(anchor='w', pady=(0, 10))
+        ttk.Label(panel, text='Number of rounds (1 to 1,000,000)').pack(anchor='w')
+        count = tk.StringVar(value='65536')
+        ttk.Entry(panel, textvariable=count, width=20).pack(anchor='w', pady=(4, 12))
+        status = tk.StringVar(value='Ready.')
+        ttk.Label(panel, textvariable=status, wraplength=680).pack(anchor='w', pady=12)
+        messages = queue.Queue()
+
+        def poll():
+            if self.lab_token is not token:
+                return
+            try:
+                result = messages.get_nowait()
+            except queue.Empty:
+                self.root.after(100, poll)
+                return
+            status.set(result)
+            start.configure(state='normal')
+
+        def launch():
+            try:
+                amount = int(count.get())
+                if not 1 <= amount <= 1_000_000:
+                    raise ValueError
+            except ValueError:
+                status.set('Enter a whole number between 1 and 1,000,000.')
+                return
+            choice = choices.index(selected.get())
+            backend = 'auto' if choice == 0 else 'cpu' if choice == 1 else str(choice - 2)
+            round_number = self.state.round_number if self.state is not None else 1
+            seed = secrets.randbits(32)
+            start.configure(state='disabled')
+            status.set('Running simulations. The first GPU run may include kernel compilation.')
+
+            def work():
+                try:
+                    began = time.perf_counter()
+                    results, device = simulate_batch(self.core, seed, round_number, amount, backend)
+                    wins = sum(value > 0 for value in results)
+                    turns = sum(abs(value) for value in results)
+                    elapsed = time.perf_counter() - began
+                    messages.put(f'{device} | {amount:,} rounds | {wins:,} wins '
+                                 f'({wins / amount:.1%}) | {turns / amount:.1f} average turns | {elapsed:.2f}s')
+                except Exception as exc:
+                    messages.put(f'Simulation failed: {exc}')
+            threading.Thread(target=work, daemon=True).start()
+            self.root.after(100, poll)
+
+        start = ttk.Button(panel, text='Run batch', command=launch)
+        start.pack(anchor='w', pady=4)
+        ttk.Button(panel, text='Back', command=self.menu).pack(anchor='w', pady=4)
 
     def creator(self):
         self.clear()
